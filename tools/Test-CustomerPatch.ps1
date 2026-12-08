@@ -67,8 +67,12 @@ foreach ($entry in $manifest.Files) {
     if ((Get-FileHash -LiteralPath (Join-Path $target $entry.Path)).Hash -ne $entry.SHA256) { throw "Falscher Patch-Inhalt: $($entry.Path)" }
 }
 if ((Get-FileHash -LiteralPath $config).Hash -ne $configHash) { throw 'Kundenkonfiguration überschrieben.' }
-$backups = @(Get-ChildItem -LiteralPath (Join-Path $target 'patch-backup') -Directory)
-if (-not @($backups | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'logger.config') } |
-    Where-Object { (Get-FileHash -LiteralPath (Join-Path $_.FullName 'logger.config')).Hash -eq $loggerHash }).Count) { throw 'Kundenspezifisches logger.config nicht gesichert.' }
-Write-Host "PASS Patch angewendet, $($manifest.Files.Count) SHA-256 korrekt, Kundenkonfiguration erhalten und logger.config gesichert."
+if ('logger.config' -in @($manifest.Files.Path)) {
+    $backups = @(Get-ChildItem -LiteralPath (Join-Path $target 'patch-backup') -Directory)
+    if (-not @($backups | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'logger.config') } |
+        Where-Object { (Get-FileHash -LiteralPath (Join-Path $_.FullName 'logger.config')).Hash -eq $loggerHash }).Count) { throw 'Kundenspezifisches logger.config nicht gesichert.' }
+} elseif ((Get-FileHash -LiteralPath (Join-Path $target 'logger.config')).Hash -ne $loggerHash) {
+    throw 'Kundenspezifisches logger.config verändert.'
+}
+Write-Host "PASS Patch angewendet, $($manifest.Files.Count) SHA-256 korrekt, Kundenkonfiguration geprüft."
 Write-Host "Testdateien: $testRoot"
