@@ -1,6 +1,6 @@
-﻿# Release-Setup
+# Release-Setup
 
-Das Setup 1.1.9 enthält App, Viewer und CLI-Tester aus dem aktuellen Release-Build,
+Das Setup 1.1.10 enthält App, Viewer und CLI-Tester aus dem aktuellen Release-Build,
 den KoSIT-Validator 1.5.2 mit der Konfiguration aus `EHWinFormViews/validator`,
 die vier Rechnungsvorlagen und den extern erstellten Hybrid-PDF-Viewer.
 Die Versionsnummer ist gegenüber 1.1.8 erhöht; ein neuer ProductCode bei

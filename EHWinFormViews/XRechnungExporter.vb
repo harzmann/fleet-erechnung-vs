@@ -1295,115 +1295,120 @@ Public Class XRechnungExporter
     ''' <param name="profil">ERechnung Profil (z.B. 'XRechnung')</param>
     ''' <param name="billType">Rechnungsart</param>
     Public Sub StoreXmlAndUpdateStatus(xmlBytes As Byte(), rechnungsNummer As Integer, format As String, profil As String, billType As RechnungsArt)
-        Try
-            ' 1. GUID erzeugen
-            Dim blobId As Guid = Guid.NewGuid()
-            Dim createdAt As DateTime = DateTime.Now
-            Dim createdBy As String = Environment.UserName
+        Dim stepName As String = "XML-Blob"
+        Using transaction = _dataConnection.cn.BeginTransaction()
+            Try
+                ' 1. GUID erzeugen
+                Dim blobId As Guid = Guid.NewGuid()
+                Dim createdAt As String = DateTime.Now.ToString("yyyy-MM-ddTHH:mm:ss.fff", Globalization.CultureInfo.InvariantCulture)
+                Dim createdBy As String = Environment.UserName
 
-            ' 2. XML in die passende Blob-Tabelle speichern (INSERT, nicht UPDATE)
-            Dim sqlBlob As String = ""
-            Dim cmdBlob As OleDb.OleDbCommand
+                ' 2. XML in die passende Blob-Tabelle speichern (INSERT, nicht UPDATE)
+                Dim sqlBlob As String = ""
+                Dim cmdBlob As OleDb.OleDbCommand
 
-            Select Case billType
-                Case RechnungsArt.Werkstatt
-                    sqlBlob = "INSERT INTO RechnungBlob (BlobId, RechnungsNr, Format, EN16931Profil, XML_Raw, CreatedAt, CreatedBy) VALUES (?, ?, ?, ?, ?, ?, ?)"
-                Case RechnungsArt.Tanken
-                    sqlBlob = "INSERT INTO TankabrechnungBlob (BlobId, RechnungsNr, Format, EN16931Profil, XML_Raw, CreatedAt, CreatedBy) VALUES (?, ?, ?, ?, ?, ?, ?)"
-                Case RechnungsArt.Manuell
-                    sqlBlob = "INSERT INTO ManuelleRechnungBlob (BlobId, RechnungsNr, Format, EN16931Profil, XML_Raw, CreatedAt, CreatedBy) VALUES (?, ?, ?, ?, ?, ?, ?)"
-            End Select
+                Select Case billType
+                    Case RechnungsArt.Werkstatt
+                        sqlBlob = "INSERT INTO RechnungBlob (BlobId, RechnungsNr, Format, EN16931Profil, XML_Raw, CreatedAt, CreatedBy) VALUES (?, ?, ?, ?, ?, CONVERT(datetime2(3), ?, 126), ?)"
+                    Case RechnungsArt.Tanken
+                        sqlBlob = "INSERT INTO TankabrechnungBlob (BlobId, RechnungsNr, Format, EN16931Profil, XML_Raw, CreatedAt, CreatedBy) VALUES (?, ?, ?, ?, ?, CONVERT(datetime2(3), ?, 126), ?)"
+                    Case RechnungsArt.Manuell
+                        sqlBlob = "INSERT INTO ManuelleRechnungBlob (BlobId, RechnungsNr, Format, EN16931Profil, XML_Raw, CreatedAt, CreatedBy) VALUES (?, ?, ?, ?, ?, CONVERT(datetime2(3), ?, 126), ?)"
+                End Select
 
-            cmdBlob = New OleDb.OleDbCommand(sqlBlob, _dataConnection.cn)
-            cmdBlob.Parameters.AddWithValue("@BlobId", blobId.ToString())
-            cmdBlob.Parameters.AddWithValue("@RechnungsNr", rechnungsNummer)
-            cmdBlob.Parameters.AddWithValue("@Format", format)
-            cmdBlob.Parameters.AddWithValue("@EN16931Profil", profil)
-            cmdBlob.Parameters.AddWithValue("@XML_Raw", xmlBytes)
-            cmdBlob.Parameters.AddWithValue("@CreatedAt", createdAt)
-            cmdBlob.Parameters.AddWithValue("@CreatedBy", createdBy)
-            cmdBlob.ExecuteNonQuery()
-            _logger.Info($"E-Rechnung XML für Rechnung {rechnungsNummer} in Blob gespeichert (BlobId: {blobId}, Art: {billType})")
+                cmdBlob = New OleDb.OleDbCommand(sqlBlob, _dataConnection.cn, transaction)
+                cmdBlob.Parameters.AddWithValue("@BlobId", blobId.ToString())
+                cmdBlob.Parameters.AddWithValue("@RechnungsNr", rechnungsNummer)
+                cmdBlob.Parameters.AddWithValue("@Format", format)
+                cmdBlob.Parameters.AddWithValue("@EN16931Profil", profil)
+                cmdBlob.Parameters.AddWithValue("@XML_Raw", xmlBytes)
+                cmdBlob.Parameters.Add("@CreatedAt", OleDb.OleDbType.VarChar, 23).Value = createdAt
+                cmdBlob.Parameters.AddWithValue("@CreatedBy", createdBy)
+                cmdBlob.ExecuteNonQuery()
+                _logger.Info($"E-Rechnung XML für Rechnung {rechnungsNummer} in Blob gespeichert (BlobId: {blobId}, Art: {billType})")
 
-            ' 3. Signatur generieren und speichern (SHA256-Hash)
-            Dim xmlSha256 As String
-            Dim signatureBytes As Byte()
-            Using sha = System.Security.Cryptography.SHA256.Create()
-                Dim hashBytes = sha.ComputeHash(xmlBytes)
-                xmlSha256 = BitConverter.ToString(hashBytes).Replace("-", "").ToLowerInvariant()
-                signatureBytes = hashBytes ' SHA256-Hash als Byte-Array für SignatureBytes
-            End Using
+                ' 3. Signatur generieren und speichern (SHA256-Hash)
+                stepName = "Signatur"
+                Dim xmlSha256 As String
+                Dim signatureBytes As Byte()
+                Using sha = System.Security.Cryptography.SHA256.Create()
+                    Dim hashBytes = sha.ComputeHash(xmlBytes)
+                    xmlSha256 = BitConverter.ToString(hashBytes).Replace("-", "").ToLowerInvariant()
+                    signatureBytes = hashBytes ' SHA256-Hash als Byte-Array für SignatureBytes
+                End Using
 
-            Dim signatureAlgo As String = "SHA256"
-            Dim certThumbprint As String = ""
-            Dim signedAt As DateTime = DateTime.Now
-            Dim signedBy As String = Environment.UserName
+                Dim signatureAlgo As String = "SHA256"
+                Dim certThumbprint As String = ""
+                Dim signedAt As String = DateTime.Now.ToString("yyyy-MM-ddTHH:mm:ss.fff", Globalization.CultureInfo.InvariantCulture)
+                Dim signedBy As String = Environment.UserName
 
-            Dim sqlSignature As String = ""
-            Dim cmdSignature As OleDb.OleDbCommand
+                Dim sqlSignature As String = ""
+                Dim cmdSignature As OleDb.OleDbCommand
 
-            Select Case billType
-                Case RechnungsArt.Werkstatt
-                    sqlSignature = "INSERT INTO RechnungSignature (RechnungsNr, BlobId, XML_SHA256, SignatureAlgo, SignatureBytes, CertThumbprint, SignedAt, SignedBy) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
-                Case RechnungsArt.Tanken
-                    sqlSignature = "INSERT INTO TankabrechnungSignature (RechnungsNr, BlobId, XML_SHA256, SignatureAlgo, SignatureBytes, CertThumbprint, SignedAt, SignedBy) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
-                Case RechnungsArt.Manuell
-                    sqlSignature = "INSERT INTO ManuelleRechnungSignature (RechnungsNr, BlobId, XML_SHA256, SignatureAlgo, SignatureBytes, CertThumbprint, SignedAt, SignedBy) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
-            End Select
+                Select Case billType
+                    Case RechnungsArt.Werkstatt
+                        sqlSignature = "INSERT INTO RechnungSignature (RechnungsNr, BlobId, XML_SHA256, SignatureAlgo, SignatureBytes, CertThumbprint, SignedAt, SignedBy) VALUES (?, ?, ?, ?, ?, ?, CONVERT(datetime2(3), ?, 126), ?)"
+                    Case RechnungsArt.Tanken
+                        sqlSignature = "INSERT INTO TankabrechnungSignature (RechnungsNr, BlobId, XML_SHA256, SignatureAlgo, SignatureBytes, CertThumbprint, SignedAt, SignedBy) VALUES (?, ?, ?, ?, ?, ?, CONVERT(datetime2(3), ?, 126), ?)"
+                    Case RechnungsArt.Manuell
+                        sqlSignature = "INSERT INTO ManuelleRechnungSignature (RechnungsNr, BlobId, XML_SHA256, SignatureAlgo, SignatureBytes, CertThumbprint, SignedAt, SignedBy) VALUES (?, ?, ?, ?, ?, ?, CONVERT(datetime2(3), ?, 126), ?)"
+                End Select
 
-            cmdSignature = New OleDb.OleDbCommand(sqlSignature, _dataConnection.cn)
-            cmdSignature.Parameters.AddWithValue("@RechnungsNr", rechnungsNummer)
-            cmdSignature.Parameters.AddWithValue("@BlobId", blobId.ToString())
-            cmdSignature.Parameters.AddWithValue("@XML_SHA256", xmlSha256)
-            cmdSignature.Parameters.AddWithValue("@SignatureAlgo", signatureAlgo)
-            cmdSignature.Parameters.AddWithValue("@SignatureBytes", signatureBytes)
-            cmdSignature.Parameters.AddWithValue("@CertThumbprint", certThumbprint)
-            cmdSignature.Parameters.AddWithValue("@SignedAt", signedAt)
-            cmdSignature.Parameters.AddWithValue("@SignedBy", signedBy)
-            cmdSignature.ExecuteNonQuery()
+                cmdSignature = New OleDb.OleDbCommand(sqlSignature, _dataConnection.cn, transaction)
+                cmdSignature.Parameters.AddWithValue("@RechnungsNr", rechnungsNummer)
+                cmdSignature.Parameters.AddWithValue("@BlobId", blobId.ToString())
+                cmdSignature.Parameters.AddWithValue("@XML_SHA256", xmlSha256)
+                cmdSignature.Parameters.AddWithValue("@SignatureAlgo", signatureAlgo)
+                cmdSignature.Parameters.AddWithValue("@SignatureBytes", signatureBytes)
+                cmdSignature.Parameters.AddWithValue("@CertThumbprint", certThumbprint)
+                cmdSignature.Parameters.Add("@SignedAt", OleDb.OleDbType.VarChar, 23).Value = signedAt
+                cmdSignature.Parameters.AddWithValue("@SignedBy", signedBy)
+                cmdSignature.ExecuteNonQuery()
 
-            ' 4. Kopf-Tabelle aktualisieren
-            ' Fix: Remove encoding declaration from XML string to avoid encoding switch error
-            Dim xmlParsedString As String = System.Text.Encoding.UTF8.GetString(xmlBytes)
-            If xmlParsedString.StartsWith("<?xml") Then
-                ' Remove encoding from XML declaration if present
-                Dim xmlDeclEnd = xmlParsedString.IndexOf("?>")
-                If xmlDeclEnd > 0 Then
-                    Dim xmlDecl = xmlParsedString.Substring(0, xmlDeclEnd + 2)
-                    Dim cleanedDecl = System.Text.RegularExpressions.Regex.Replace(xmlDecl, "encoding\s*=\s*[""'][^""']*[""']", "")
-                    xmlParsedString = cleanedDecl & xmlParsedString.Substring(xmlDeclEnd + 2)
+                ' 4. Kopf-Tabelle aktualisieren
+                ' Fix: Remove encoding declaration from XML string to avoid encoding switch error
+                Dim xmlParsedString As String = System.Text.Encoding.UTF8.GetString(xmlBytes)
+                If xmlParsedString.StartsWith("<?xml") Then
+                    ' Remove encoding from XML declaration if present
+                    Dim xmlDeclEnd = xmlParsedString.IndexOf("?>")
+                    If xmlDeclEnd > 0 Then
+                        Dim xmlDecl = xmlParsedString.Substring(0, xmlDeclEnd + 2)
+                        Dim cleanedDecl = System.Text.RegularExpressions.Regex.Replace(xmlDecl, "encoding\s*=\s*[""'][^""']*[""']", "")
+                        xmlParsedString = cleanedDecl & xmlParsedString.Substring(xmlDeclEnd + 2)
+                    End If
                 End If
-            End If
 
-            Dim sqlKopf As String = ""
-            Dim cmdKopf As OleDb.OleDbCommand
+                stepName = "Rechnungskopf"
+                Dim sqlKopf As String = ""
+                Dim cmdKopf As OleDb.OleDbCommand
 
-            Select Case billType
-                Case RechnungsArt.Werkstatt
-                    sqlKopf = "UPDATE RechnungKopf SET Status = 'Issued', Locked = ?, IssueTimestamp = ?, ERechnung_Format = ?, ERechnung_EN16931Profil = ?, ERechnung_XMLParsed = ?, ERechnung_Valid = ?, ERechnung_ValReport = ?, ERechnung_ReceivedAt = ?, ERechnung_ReportedAt = ? WHERE RechnungsNr = ?"
-                Case RechnungsArt.Tanken
-                    sqlKopf = "UPDATE TankabrechnungKopf SET Status = 'Issued', Locked = ?, IssueTimestamp = ?, ERechnung_Format = ?, ERechnung_EN16931Profil = ?, ERechnung_XMLParsed = ?, ERechnung_Valid = ?, ERechnung_ValReport = ?, ERechnung_ReceivedAt = ?, ERechnung_ReportedAt = ? WHERE RechnungsNr = ?"
-                Case RechnungsArt.Manuell
-                    sqlKopf = "UPDATE ManuelleRechnungKopf SET Status = 'Issued', Locked = ?, IssueTimestamp = ?, ERechnung_Format = ?, ERechnung_EN16931Profil = ?, ERechnung_XMLParsed = ?, ERechnung_Valid = ?, ERechnung_ValReport = ?, ERechnung_ReceivedAt = ?, ERechnung_ReportedAt = ? WHERE RechnungsNr = ?"
-            End Select
+                Select Case billType
+                    Case RechnungsArt.Werkstatt
+                        sqlKopf = "UPDATE RechnungKopf SET Status = 'Issued', Locked = ?, IssueTimestamp = CONVERT(datetime2(3), ?, 126), ERechnung_Format = ?, ERechnung_EN16931Profil = ?, ERechnung_XMLParsed = ?, ERechnung_Valid = ?, ERechnung_ValReport = ?, ERechnung_ReceivedAt = CONVERT(datetime2(3), ?, 126), ERechnung_ReportedAt = ? WHERE RechnungsNr = ?"
+                    Case RechnungsArt.Tanken
+                        sqlKopf = "UPDATE TankabrechnungKopf SET Status = 'Issued', Locked = ?, IssueTimestamp = CONVERT(datetime2(3), ?, 126), ERechnung_Format = ?, ERechnung_EN16931Profil = ?, ERechnung_XMLParsed = ?, ERechnung_Valid = ?, ERechnung_ValReport = ?, ERechnung_ReceivedAt = CONVERT(datetime2(3), ?, 126), ERechnung_ReportedAt = ? WHERE RechnungsNr = ?"
+                    Case RechnungsArt.Manuell
+                        sqlKopf = "UPDATE ManuelleRechnungKopf SET Status = 'Issued', Locked = ?, IssueTimestamp = CONVERT(datetime2(3), ?, 126), ERechnung_Format = ?, ERechnung_EN16931Profil = ?, ERechnung_XMLParsed = ?, ERechnung_Valid = ?, ERechnung_ValReport = ?, ERechnung_ReceivedAt = CONVERT(datetime2(3), ?, 126), ERechnung_ReportedAt = ? WHERE RechnungsNr = ?"
+                End Select
 
-            cmdKopf = New OleDb.OleDbCommand(sqlKopf, _dataConnection.cn)
-            cmdKopf.Parameters.AddWithValue("@Locked", True)
-            cmdKopf.Parameters.AddWithValue("@IssueTimestamp", createdAt)
-            cmdKopf.Parameters.AddWithValue("@ERechnung_Format", format)
-            cmdKopf.Parameters.AddWithValue("@ERechnung_EN16931Profil", profil)
-            cmdKopf.Parameters.AddWithValue("@ERechnung_XMLParsed", xmlParsedString)
-            cmdKopf.Parameters.AddWithValue("@ERechnung_Valid", DBNull.Value)
-            cmdKopf.Parameters.AddWithValue("@ERechnung_ValReport", DBNull.Value)
-            cmdKopf.Parameters.AddWithValue("@ERechnung_ReceivedAt", createdAt)
-            cmdKopf.Parameters.AddWithValue("@ERechnung_ReportedAt", DBNull.Value)
-            cmdKopf.Parameters.AddWithValue("@nr", rechnungsNummer)
-            cmdKopf.ExecuteNonQuery()
+                cmdKopf = New OleDb.OleDbCommand(sqlKopf, _dataConnection.cn, transaction)
+                cmdKopf.Parameters.AddWithValue("@Locked", True)
+                cmdKopf.Parameters.Add("@IssueTimestamp", OleDb.OleDbType.VarChar, 23).Value = createdAt
+                cmdKopf.Parameters.AddWithValue("@ERechnung_Format", format)
+                cmdKopf.Parameters.AddWithValue("@ERechnung_EN16931Profil", profil)
+                cmdKopf.Parameters.AddWithValue("@ERechnung_XMLParsed", xmlParsedString)
+                cmdKopf.Parameters.AddWithValue("@ERechnung_Valid", DBNull.Value)
+                cmdKopf.Parameters.AddWithValue("@ERechnung_ValReport", DBNull.Value)
+                cmdKopf.Parameters.Add("@ERechnung_ReceivedAt", OleDb.OleDbType.VarChar, 23).Value = createdAt
+                cmdKopf.Parameters.AddWithValue("@ERechnung_ReportedAt", DBNull.Value)
+                cmdKopf.Parameters.AddWithValue("@nr", rechnungsNummer)
+                If cmdKopf.ExecuteNonQuery() <> 1 Then Throw New InvalidOperationException("Rechnungskopf wurde nicht eindeutig aktualisiert.")
+                transaction.Commit()
 
-        Catch ex As Exception
-            _logger.Error($"Fehler beim Speichern der XML und Aktualisieren des Status für Rechnung {rechnungsNummer}: {ex.Message}")
-            MessageBox.Show("Fehler beim Speichern der E-Rechnung in Datenbank!", "Fleet Fuhrpark IM System", MessageBoxButtons.OK, MessageBoxIcon.Error)
-        End Try
+            Catch ex As Exception
+                Throw New InvalidOperationException($"Speichern der E-Rechnung {rechnungsNummer} fehlgeschlagen ({stepName}): {ex.Message}", ex)
+            End Try
+        End Using
     End Sub
 
     ''' <summary>

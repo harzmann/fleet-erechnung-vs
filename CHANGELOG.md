@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.10 - 2026-12-08
+
+- XML, Signatur und Belegstatus werden atomar gespeichert. Zeitparameter verwenden Millisekunden. Exportfehler nennen den fehlgeschlagenen Speicherschritt.
+
 ## 1.1.9 – 2026-11-20
 
 - Logging prüft die Schreibbarkeit des Programmverzeichnisses. Bei fehlenden Rechten werden Anwendungs- und SMTP-Logs nach `%LOCALAPPDATA%\eh-systemhaus\EHFleetXRechnung\logs` geschrieben; letzter Ausweichpfad ist `%TEMP%\eh-systemhaus\EHFleetXRechnung\logs`.
