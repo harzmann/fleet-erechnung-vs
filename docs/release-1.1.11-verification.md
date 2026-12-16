@@ -1,5 +1,9 @@
 # Releaseprüfung 1.1.11 – 16.12.2026
 
+Dieser Bericht dokumentiert die ursprüngliche unsignierte Ausgabe. Für die
+anschließend signierte Neuauflage gelten die neuen Prüfsummen und Ergebnisse
+aus `docs/release-1.1.11-signed-verification.md`.
+
 ## Quellstände und Änderung
 
 - App, Viewer und CLI: 1.1.11.0, Release, win-x86, frameworkabhängig.

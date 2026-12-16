@@ -3,6 +3,7 @@
 ## 1.1.11 - 2026-12-16
 
 - Berichtsparameter werden aus der Datenbank der konfigurierten App-Verbindung gelesen; die feste Bindung an `EHFleet` wurde entfernt.
+- Signierte Neuauflage: eigene EXE-/DLL-Dateien, MSI und Bootstrapper erhalten eine geprüfte SHA-256-Authenticode-Signatur mit RFC-3161-Zeitstempel. Release-Builds benötigen ein Codesignatur-Zertifikat; Manifest, Prüfsummen und Dateipatch werden anschließend neu erzeugt.
 
 ## 1.1.10 - 2026-12-08
 

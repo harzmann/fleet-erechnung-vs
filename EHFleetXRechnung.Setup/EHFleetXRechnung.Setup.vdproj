@@ -367,7 +367,7 @@
         "Name" = "8:Microsoft Visual Studio"
         "ProductName" = "8:FLEET - XRechnung"
         "ProductCode" = "8:{E5FEFB2D-10AD-4AB8-8F10-B40DFD37F2DD}"
-        "PackageCode" = "8:{E16EF434-02AD-43E3-9714-22F27E670814}"
+        "PackageCode" = "8:{6B3B84A7-079E-449E-94A3-2B3E9E7B7A21}"
         "UpgradeCode" = "8:{3021B662-8FC1-4CA9-BF36-09CF6EBB31D8}"
         "AspNetVersion" = "8:4.0.30319.0"
         "RestartWWWService" = "11:FALSE"

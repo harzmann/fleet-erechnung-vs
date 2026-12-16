@@ -1,0 +1,11 @@
+<Project>
+  <Target Name="SignEHFleetPublishedFiles" AfterTargets="Publish"
+          Condition="'$(EHFleetSigningThumbprint)' != '' and '$(Configuration)' == 'Release' and '$(RuntimeIdentifier)' == 'win-x86'">
+    <PropertyGroup>
+      <_SigningPublishDirectory Condition="$([System.IO.Path]::IsPathRooted('$(PublishDir)'))">$(PublishDir)</_SigningPublishDirectory>
+      <_SigningPublishDirectory Condition="!$([System.IO.Path]::IsPathRooted('$(PublishDir)'))">$(MSBuildProjectDirectory)\$(PublishDir)</_SigningPublishDirectory>
+    </PropertyGroup>
+    <Exec WorkingDirectory="$(MSBuildProjectDirectory)"
+          Command="powershell.exe -NoProfile -File &quot;$(MSBuildThisFileDirectory)Sign-ReleaseFiles.ps1&quot; -Directory &quot;$(_SigningPublishDirectory)\.&quot; -CertificateThumbprint &quot;$(EHFleetSigningThumbprint)&quot; -StoreLocation &quot;$(EHFleetSigningStoreLocation)&quot; -TimestampUrl &quot;$(EHFleetSigningTimestampUrl)&quot; -ReportPath &quot;$(EHFleetSigningReportDirectory)\$(MSBuildProjectName).json&quot;" />
+  </Target>
+</Project>

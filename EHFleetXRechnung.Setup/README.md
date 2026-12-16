@@ -70,7 +70,7 @@ NuGet-Verweis auf dieselbe Bibliothek wird nicht verwendet.
 Aus dem Repository-Verzeichnis:
 
 ```powershell
-./tools/Build-Setup.ps1 -HybridViewerPath 'C:\Pfad\FleetXRechnungHybridViewer.exe'
+./tools/Build-Setup.ps1 -HybridViewerPath 'C:\Pfad\FleetXRechnungHybridViewer.exe' -CertificateThumbprint '<40-stelliger Thumbprint>'
 ```
 
 Ohne Parameter wird der bisherige lokale PyCharm-Ausgabepfad unterhalb von
@@ -81,7 +81,7 @@ Falls alle privaten Pakete bereits im NuGet-Cache liegen, kann der Zugriff auf
 private Feeds für diesen Build vermieden werden:
 
 ```powershell
-./tools/Build-Setup.ps1 -RestoreSources 'https://api.nuget.org/v3/index.json'
+./tools/Build-Setup.ps1 -RestoreSources 'https://api.nuget.org/v3/index.json' -CertificateThumbprint '<40-stelliger Thumbprint>'
 ```
 
 Der Build leert nur die beiden generierten Setup-Publish-Verzeichnisse, erstellt
@@ -100,8 +100,9 @@ Ergebnis unter `EHFleetXRechnung.Setup/Release`:
   dieser Anleitung. ZIP vor der Installation vollständig entpacken.
 
 Das vollständige ZIP entpacken und einschließlich `net8desktopruntime_x86`
-weitergeben. `setup.exe` und MSI sind derzeit unsigniert; das Laufzeitpaket
-trägt die geprüfte Microsoft-Signatur.
+weitergeben. Eigene EXE-/DLL-Dateien, MSI und `setup.exe` werden mit SHA-256 und einem
+RFC-3161-Zeitstempel signiert und geprüft; die Microsoft-Laufzeit behält ihre
+Herstellersignatur. Details: `docs/signing.md`.
 Setup-Definition, Profile und Build-/Prüfskripte sind versioniert;
 Build-Ausgaben, Protokolle und Staging bleiben ignoriert.
 

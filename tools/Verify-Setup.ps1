@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([switch]$SkipExtraction)
+param([switch]$SkipExtraction, [string]$CertificateThumbprint = $env:EHFleetSigningThumbprint)
 $ErrorActionPreference = 'Stop'
 $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $setup = Join-Path $repo 'EHFleetXRechnung.Setup'
@@ -138,7 +138,32 @@ if (-not $SkipExtraction) {
     }
     # Check against the local Release build, not a cached Debug reference.
     $library = Join-Path $repo '..\ehfleet_classlibrary\bin\Release\net8.0-windows\ehfleet_classlibrary.dll'
-    if ((Get-FileHash -LiteralPath $library).Hash -ne (Get-FileHash -LiteralPath (Join-Path $extracted 'ehfleet_classlibrary.dll')).Hash) { throw 'Klassenbibliothek stammt nicht aus dem aktuellen Release-Build.' }
+    $originalLibraryHash = (Get-FileHash -LiteralPath $library).Hash
+    $installedLibraryHash = (Get-FileHash -LiteralPath (Join-Path $extracted 'ehfleet_classlibrary.dll')).Hash
+    if ($CertificateThumbprint) {
+        $signingRecord = Get-Content (Join-Path $setup 'staging\signatures\EHFleetXRechnung.App.json') -Raw | ConvertFrom-Json
+        $libraryRecord = @($signingRecord.Files | Where-Object Path -eq 'ehfleet_classlibrary.dll')
+        if ($libraryRecord.Count -ne 1 -or $libraryRecord[0].OriginalSHA256 -ne $originalLibraryHash -or
+            $libraryRecord[0].SignedSHA256 -ne $installedLibraryHash) { throw 'Signierte Klassenbibliothek stammt nicht aus dem aktuellen Release-Build.' }
+    } elseif ($originalLibraryHash -ne $installedLibraryHash) { throw 'Klassenbibliothek stammt nicht aus dem aktuellen Release-Build.' }
+    $signatures = @()
+    if ($CertificateThumbprint) {
+        $owned = @('EHFleetXRechnung.App.exe','EHFleetXRechnung.App.dll','EHFleetXRechnung.Viewer.dll',
+            'EHFleetXRechnung.Viewer.comhost.dll','ehfleet_classlibrary.dll','EHFleetXRechnung.CliTester.exe',
+            'EHFleetXRechnung.CliTester.dll','FleetXRechnungHybridViewer.exe')
+        $targets = @($owned | ForEach-Object { @{ Name=$_; File=(Join-Path $extracted $_) } })
+        $targets += @{ Name='EHFleetXRechnung.Setup.msi'; File=$msi }
+        $targets += @{ Name='setup.exe'; File=(Join-Path $release 'setup.exe') }
+        $signatures = foreach ($target in $targets) {
+            $signature = Get-AuthenticodeSignature -LiteralPath $target.File
+            if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Thumbprint -ne $CertificateThumbprint -or
+                -not $signature.TimeStamperCertificate) { throw "Authenticode-Signatur oder Zeitstempel ungültig: $($target.Name)" }
+            [pscustomobject]@{ Path=$target.Name; SHA256=(Get-FileHash -LiteralPath $target.File).Hash;
+                Signer=$signature.SignerCertificate.Subject; CertificateThumbprint=$signature.SignerCertificate.Thumbprint;
+                TimestampSigner=$signature.TimeStamperCertificate.Subject }
+        }
+        Write-Host "Authenticode: $($signatures.Count) ausgelieferte Dateien inklusive MSI und Bootstrapper geprüft."
+    }
     foreach ($name in @('EHFleetXRechnung.App.exe','EHFleetXRechnung.CliTester.exe','EHFleetXRechnung.Viewer.comhost.dll')) {
         $reader = [IO.BinaryReader]::new([IO.File]::OpenRead((Join-Path $extracted $name)))
         try {
@@ -156,6 +181,7 @@ if (-not $SkipExtraction) {
         SourceCommit=(& git -C $repo rev-parse HEAD)
         ClassLibraryCommit=(& git -C (Join-Path $repo '..\ehfleet_classlibrary') rev-parse HEAD)
         ProductCode=$properties.ProductCode; UpgradeCode=$properties.UpgradeCode
+        SigningCertificateThumbprint=$CertificateThumbprint; Signatures=@($signatures)
         MsiSHA256=(Get-FileHash -LiteralPath $msi).Hash
         SetupSHA256=(Get-FileHash -LiteralPath (Join-Path $release 'setup.exe')).Hash
         BootstrapperRuntime=@{ Version=$runtimePackage.version; File=($runtimePackage.folder + '/' + $runtimePackage.file); SHA512=$runtimePackage.sha512; Offline=$true }

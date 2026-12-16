@@ -51,4 +51,5 @@
       <LastGenOutput>Settings.Designer.vb</LastGenOutput>
     </None>
   </ItemGroup>
+  <Import Project="..\tools\AuthenticodeSigning.targets" />
 </Project>

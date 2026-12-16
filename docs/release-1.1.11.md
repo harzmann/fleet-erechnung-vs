@@ -1,5 +1,11 @@
 # EHFleet XRechnung 1.1.11 – 16.12.2026
 
+Die signierte Neuauflage ersetzt die zunächst unsignierten Auslieferungspakete
+dieser Version. Eigene Programmdateien, MSI und `setup.exe` werden mit dem
+Codesignatur-Zertifikat von eh-systemhaus e.K. und einem RFC-3161-Zeitstempel
+signiert. Die Versionsnummer bleibt 1.1.11; der MSI-PackageCode ist erneuert.
+Details zu Prüfung und Build: `docs/signing.md`.
+
 ## Änderung
 
 Die Berichtsparameter für Werkstattrechnung (210), Tankabrechnung (1210) und
@@ -26,6 +32,17 @@ globale Konfigurationen und Berichtsvorlagen sichern. Das Setup benötigt
 Administratorrechte. Neue Product-/Package-IDs bei unveränderter Upgrade-ID
 ermöglichen das Update bestehender MSI-Installationen. Das Setup führt keine
 Datenbankmigration durch.
+
+Ist die ursprüngliche unsignierte 1.1.11 bereits als MSI installiert, vor der
+Aktualisierung die Programme schließen und aus einer administrativen Konsole
+das neue MSI neu cachen und mit Ersatz gleicher Dateiversionen reparieren:
+
+```powershell
+msiexec.exe /i '.\EHFleetXRechnung.Setup.msi' REINSTALL=ALL REINSTALLMODE=vemus
+```
+
+Dieser Wartungsaufruf ist nur für die bereits installierte Version 1.1.11
+gedacht. Für Neuinstallation und Upgrade von 1.1.10 `setup.exe` verwenden.
 
 ## Dateipatch von 1.1.10 auf 1.1.11
 
