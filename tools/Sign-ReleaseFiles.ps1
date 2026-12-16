@@ -48,9 +48,9 @@ foreach ($name in $files) {
     $hash = (Get-FileHash -LiteralPath $file).Hash
     $signature = Get-AuthenticodeSignature -LiteralPath $file
     $record = $previous[$name]
-    if ($record -and $record.SignedSHA256 -eq $hash -and $signature.Status -eq 'Valid' -and
+    if ($signature.Status -eq 'Valid' -and
         $signature.SignerCertificate.Thumbprint -eq $CertificateThumbprint -and $signature.TimeStamperCertificate) {
-        $original[$name] = $record.OriginalSHA256
+        $original[$name] = if ($record -and $record.SignedSHA256 -eq $hash) { $record.OriginalSHA256 } else { $hash }
     } else {
         $original[$name] = $hash
         $toSign += $file
