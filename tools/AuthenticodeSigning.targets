@@ -6,6 +6,6 @@
       <_SigningPublishDirectory Condition="!$([System.IO.Path]::IsPathRooted('$(PublishDir)'))">$(MSBuildProjectDirectory)\$(PublishDir)</_SigningPublishDirectory>
     </PropertyGroup>
     <Exec WorkingDirectory="$(MSBuildProjectDirectory)"
-          Command="powershell.exe -NoProfile -File &quot;$(MSBuildThisFileDirectory)Sign-ReleaseFiles.ps1&quot; -Directory &quot;$(_SigningPublishDirectory)\.&quot; -CertificateThumbprint &quot;$(EHFleetSigningThumbprint)&quot; -StoreLocation &quot;$(EHFleetSigningStoreLocation)&quot; -TimestampUrl &quot;$(EHFleetSigningTimestampUrl)&quot; -ReportPath &quot;$(EHFleetSigningReportDirectory)\$(MSBuildProjectName).json&quot;" />
+          Command="&quot;$(EHFleetSigningPowerShell)&quot; -NoProfile -File &quot;$(MSBuildThisFileDirectory)Sign-ReleaseFiles.ps1&quot; -Directory &quot;$(_SigningPublishDirectory)\.&quot; -CertificateThumbprint &quot;$(EHFleetSigningThumbprint)&quot; -StoreLocation &quot;$(EHFleetSigningStoreLocation)&quot; -TimestampUrl &quot;$(EHFleetSigningTimestampUrl)&quot; -ReportPath &quot;$(EHFleetSigningReportDirectory)\$(MSBuildProjectName).json&quot;" />
   </Target>
 </Project>

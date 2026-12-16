@@ -30,7 +30,7 @@ if (-not (Test-Path -LiteralPath (Join-Path $repo '..\ehfleet_classlibrary\ehfle
 
 $oldRestoreSources = $env:RestoreSources
 $signingEnvironment = @{}
-foreach ($name in @('EHFleetSigningThumbprint','EHFleetSigningStoreLocation','EHFleetSigningTimestampUrl','EHFleetSigningReportDirectory')) {
+foreach ($name in @('EHFleetSigningThumbprint','EHFleetSigningStoreLocation','EHFleetSigningTimestampUrl','EHFleetSigningReportDirectory','EHFleetSigningPowerShell')) {
     $signingEnvironment[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
 }
 Push-Location $repo
@@ -40,6 +40,8 @@ try {
     $env:EHFleetSigningStoreLocation = $StoreLocation
     $env:EHFleetSigningTimestampUrl = $TimestampUrl
     $env:EHFleetSigningReportDirectory = Join-Path $setup 'staging\signatures'
+    # Use the same host as this build, including in an x86 MSBuild child process.
+    $env:EHFleetSigningPowerShell = (Get-Process -Id $PID).Path
     # Delete only the two generated publish folders, never arbitrary caller paths.
     foreach ($relative in @('EHWinFormViews.App\bin\Release\setup', 'EHFleetXRechnung.CliTester\bin\Release\setup')) {
         $generated = [IO.Path]::GetFullPath((Join-Path $repo $relative))
