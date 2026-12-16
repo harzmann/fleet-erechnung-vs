@@ -143,7 +143,7 @@ if (-not $SkipExtraction) {
     if ($CertificateThumbprint) {
         $signingRecord = Get-Content (Join-Path $setup 'staging\signatures\EHFleetXRechnung.App.json') -Raw | ConvertFrom-Json
         $libraryRecord = @($signingRecord.Files | Where-Object Path -eq 'ehfleet_classlibrary.dll')
-        if ($libraryRecord.Count -ne 1 -or $libraryRecord[0].OriginalSHA256 -ne $originalLibraryHash -or
+        if ($libraryRecord.Count -ne 1 -or $originalLibraryHash -notin @($libraryRecord[0].OriginalSHA256, $libraryRecord[0].SignedSHA256) -or
             $libraryRecord[0].SignedSHA256 -ne $installedLibraryHash) { throw 'Signierte Klassenbibliothek stammt nicht aus dem aktuellen Release-Build.' }
     } elseif ($originalLibraryHash -ne $installedLibraryHash) { throw 'Klassenbibliothek stammt nicht aus dem aktuellen Release-Build.' }
     $signatures = @()

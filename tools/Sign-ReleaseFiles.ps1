@@ -1,6 +1,7 @@
 ﻿[CmdletBinding()]
 param(
-    [Parameter(Mandatory)][string]$Directory,
+    [Parameter(Mandatory, ParameterSetName='Directory')][string]$Directory,
+    [Parameter(Mandatory, ParameterSetName='List')][string]$InputList,
     [Parameter(Mandatory)][ValidatePattern('^[0-9A-Fa-f]{40}$')][string]$CertificateThumbprint,
     [ValidateSet('CurrentUser','LocalMachine')][string]$StoreLocation = 'CurrentUser',
     [string]$TimestampUrl = 'http://timestamp.digicert.com',
@@ -27,7 +28,6 @@ if (-not $signTool) {
         Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
 }
 if (-not $signTool) { throw 'SignTool aus dem Windows SDK wurde nicht gefunden.' }
-$root = (Resolve-Path -LiteralPath $Directory).Path
 $names = switch ($Scope) {
     'Application' { @('EHFleetXRechnung.App.exe','EHFleetXRechnung.App.dll','EHFleetXRechnung.Viewer.dll',
         'EHFleetXRechnung.Viewer.comhost.dll','ehfleet_classlibrary.dll','EHFleetXRechnung.CliTester.exe',
@@ -35,8 +35,23 @@ $names = switch ($Scope) {
     'Msi' { @('EHFleetXRechnung.Setup.msi') }
     'Bootstrapper' { @('setup.exe') }
 }
-$files = @($names | Where-Object { Test-Path -LiteralPath (Join-Path $root $_) -PathType Leaf })
-if (-not $files.Count) { throw "Keine eigenen Dateien zum Signieren in $root ($Scope)." }
+$paths = @{}
+if ($InputList) {
+    if ($Scope -ne 'Application') { throw 'Dateilisten sind nur für Anwendungsdateien zulässig.' }
+    foreach ($line in (Get-Content -LiteralPath $InputList)) {
+        if ([string]::IsNullOrWhiteSpace($line)) { continue }
+        $parts = $line.Split('|')
+        if ($parts.Count -ne 2 -or $parts[1] -notin $names) { throw 'Unzulässige Datei in der Signierliste.' }
+        $paths[$parts[1]] = (Resolve-Path -LiteralPath $parts[0]).Path
+    }
+} else {
+    $root = (Resolve-Path -LiteralPath $Directory).Path
+    foreach ($name in $names) {
+        if (Test-Path -LiteralPath (Join-Path $root $name) -PathType Leaf) { $paths[$name] = Join-Path $root $name }
+    }
+}
+$files = @($names | Where-Object { $paths.ContainsKey($_) })
+if (-not $files.Count) { throw 'Keine eigenen Dateien zum Signieren gefunden.' }
 $previous = @{}
 if (Test-Path -LiteralPath $ReportPath) {
     foreach ($entry in (Get-Content -LiteralPath $ReportPath -Raw | ConvertFrom-Json).Files) { $previous[$entry.Path] = $entry }
@@ -44,7 +59,7 @@ if (Test-Path -LiteralPath $ReportPath) {
 $original = @{}
 $toSign = @()
 foreach ($name in $files) {
-    $file = Join-Path $root $name
+    $file = $paths[$name]
     $hash = (Get-FileHash -LiteralPath $file).Hash
     $signature = Get-AuthenticodeSignature -LiteralPath $file
     $record = $previous[$name]
@@ -64,7 +79,7 @@ if ($toSign.Count) {
     if ($LASTEXITCODE -ne 0) { throw 'Authenticode-Signierung oder Zeitstempel fehlgeschlagen.' }
 }
 $results = foreach ($name in $files) {
-    $file = Join-Path $root $name
+    $file = $paths[$name]
     & $signTool verify /pa /all $file | Out-Host
     if ($LASTEXITCODE -ne 0) { throw "Authenticode-Prüfung fehlgeschlagen: $name" }
     $signature = Get-AuthenticodeSignature -LiteralPath $file

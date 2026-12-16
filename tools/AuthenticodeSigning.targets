@@ -1,21 +1,22 @@
 <Project>
-  <Target Name="SignEHFleetPublishedFiles" BeforeTargets="PublishItemsOutputGroup"
-          DependsOnTargets="PrepareForPublish;ComputeAndCopyFilesToPublishDirectory"
+  <Target Name="SignEHFleetPublishedFiles" BeforeTargets="CopyFilesToPublishDirectory;PublishItemsOutputGroup"
+          DependsOnTargets="PrepareForPublish;ComputeFilesToPublish"
           Condition="'$(EHFleetSigningThumbprint)' != '' and '$(Configuration)' == 'Release' and '$(RuntimeIdentifier)' == 'win-x86'">
     <PropertyGroup>
       <_SigningPublishDirectory Condition="$([System.IO.Path]::IsPathRooted('$(PublishDir)'))">$(PublishDir)</_SigningPublishDirectory>
       <_SigningPublishDirectory Condition="!$([System.IO.Path]::IsPathRooted('$(PublishDir)'))">$(MSBuildProjectDirectory)\$(PublishDir)</_SigningPublishDirectory>
     </PropertyGroup>
-    <Exec WorkingDirectory="$(MSBuildProjectDirectory)"
-          Command="&quot;$(EHFleetSigningPowerShell)&quot; -NoProfile -File &quot;$(MSBuildThisFileDirectory)Sign-ReleaseFiles.ps1&quot; -Directory &quot;$(_SigningPublishDirectory)\.&quot; -CertificateThumbprint &quot;$(EHFleetSigningThumbprint)&quot; -StoreLocation &quot;$(EHFleetSigningStoreLocation)&quot; -TimestampUrl &quot;$(EHFleetSigningTimestampUrl)&quot; -ReportPath &quot;$(EHFleetSigningReportDirectory)\$(MSBuildProjectName).json&quot;" />
-    <!-- Installer Projects consumes the source identities, not the output paths.
-         Pass the signed publish copies, preserving the SDK's item metadata. -->
     <ItemGroup>
-      <_EHFleetSignedPublishItems Include="@(ResolvedFileToPublish)">
-        <SignedPublishPath>$(_SigningPublishDirectory)\%(ResolvedFileToPublish.RelativePath)</SignedPublishPath>
-      </_EHFleetSignedPublishItems>
-      <ResolvedFileToPublish Remove="@(_EHFleetSignedPublishItems)" />
-      <ResolvedFileToPublish Include="@(_EHFleetSignedPublishItems->'%(SignedPublishPath)')" />
+      <_EHFleetSigningFiles Include="@(ResolvedFileToPublish)"
+          Condition="'%(RelativePath)' == 'EHFleetXRechnung.App.exe' or '%(RelativePath)' == 'EHFleetXRechnung.App.dll' or '%(RelativePath)' == 'EHFleetXRechnung.Viewer.dll' or '%(RelativePath)' == 'EHFleetXRechnung.Viewer.comhost.dll' or '%(RelativePath)' == 'ehfleet_classlibrary.dll' or '%(RelativePath)' == 'EHFleetXRechnung.CliTester.exe' or '%(RelativePath)' == 'EHFleetXRechnung.CliTester.dll'" />
     </ItemGroup>
+    <!-- Preserve the SDK's source identities, which determine MSI component IDs. -->
+    <MakeDir Directories="$(EHFleetSigningReportDirectory)" />
+    <WriteLinesToFile File="$(EHFleetSigningReportDirectory)\$(MSBuildProjectName).inputs"
+                      Lines="@(_EHFleetSigningFiles->'%(FullPath)|%(RelativePath)')" Overwrite="true" Encoding="UTF-8" />
+    <Exec WorkingDirectory="$(MSBuildProjectDirectory)"
+          Command="&quot;$(EHFleetSigningPowerShell)&quot; -NoProfile -File &quot;$(MSBuildThisFileDirectory)Sign-ReleaseFiles.ps1&quot; -InputList &quot;$(EHFleetSigningReportDirectory)\$(MSBuildProjectName).inputs&quot; -CertificateThumbprint &quot;$(EHFleetSigningThumbprint)&quot; -StoreLocation &quot;$(EHFleetSigningStoreLocation)&quot; -TimestampUrl &quot;$(EHFleetSigningTimestampUrl)&quot; -ReportPath &quot;$(EHFleetSigningReportDirectory)\$(MSBuildProjectName).json&quot;" />
+    <Copy SourceFiles="@(_EHFleetSigningFiles)" DestinationFiles="@(_EHFleetSigningFiles->'$(_SigningPublishDirectory)\%(RelativePath)')"
+          SkipUnchangedFiles="true" />
   </Target>
 </Project>

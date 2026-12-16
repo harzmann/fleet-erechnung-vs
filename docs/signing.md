@@ -25,9 +25,10 @@ Prüfung, wird der Build abgebrochen. Es gibt keinen stillen unsignierten Ersatz
 ## Reihenfolge
 
 1. Der externe eigene Hybrid-Viewer wird als Kopie im Staging signiert.
-2. `AuthenticodeSigning.targets` signiert App, Viewer, eigene Klassenbibliothek,
-   COM-Host und CLI in der Publish-Ausgabe und übergibt genau diese Dateikopien
-   an die `PublishItemsOutputGroup` des Installers. Bereits gültig mit demselben
+2. `AuthenticodeSigning.targets` signiert die eigenen generierten Build-Dateien
+   von App, Viewer, Klassenbibliothek, COM-Host und CLI, bevor sie veröffentlicht
+   und verpackt werden. Die Dateipfade des SDK und damit die MSI-Komponenten-IDs
+   bleiben erhalten. Bereits gültig mit demselben
    Zertifikat und Zeitstempel signierte Dateien werden erhalten.
 3. Das MSI wird nach allen Änderungen durch `Finalize-Setup.ps1` signiert.
 4. Der Offline-Bootstrapper wird aus dem signierten MSI erstellt und danach signiert.
