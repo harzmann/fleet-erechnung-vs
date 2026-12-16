@@ -68,7 +68,8 @@ Public Class ReportForm
             InitializeComponent()
 
             Dim reportParameterId = GetReportParameterId(billType)
-            Dim dataTable = DataConnection.FillDataTable($"SELECT [Text], [Aktiviert] FROM [EHFleet].[dbo].[Parameter] where ParameterNr = {reportParameterId}")
+            ' Der Katalog stammt aus der übergebenen App-Verbindung (Initial Catalog/Database).
+            Dim dataTable = DataConnection.FillDataTable($"SELECT [Text], [Aktiviert] FROM [dbo].[Parameter] where ParameterNr = {reportParameterId}")
             Dim reportPath = String.Empty
             Dim isActive = False
             If dataTable.Rows.Count > 0 Then

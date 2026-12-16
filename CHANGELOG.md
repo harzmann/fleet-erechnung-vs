@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.11 - 2026-12-16
+
+- Berichtsparameter werden aus der Datenbank der konfigurierten App-Verbindung gelesen; die feste Bindung an `EHFleet` wurde entfernt.
+
 ## 1.1.10 - 2026-12-08
 
 - XML, Signatur und Belegstatus werden atomar gespeichert. Zeitparameter verwenden Millisekunden. Exportfehler nennen den fehlgeschlagenen Speicherschritt.

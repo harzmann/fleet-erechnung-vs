@@ -1,9 +1,9 @@
 # Release-Setup
 
-Das Setup 1.1.10 enthält App, Viewer und CLI-Tester aus dem aktuellen Release-Build,
+Das Setup 1.1.11 enthält App, Viewer und CLI-Tester aus dem aktuellen Release-Build,
 den KoSIT-Validator 1.5.2 mit der Konfiguration aus `EHWinFormViews/validator`,
 die vier Rechnungsvorlagen und den extern erstellten Hybrid-PDF-Viewer.
-Die Versionsnummer ist gegenüber 1.1.8 erhöht; ein neuer ProductCode bei
+Die Versionsnummer ist gegenüber 1.1.10 erhöht; ein neuer ProductCode bei
 unverändertem UpgradeCode ermöglicht das Update bestehender Installationen.
 
 Version 1.1.6 aktualisiert log4net von 3.0.4 auf 3.5.0. Damit ist insbesondere
@@ -29,6 +29,13 @@ Exportkorrektur bei fehlenden Formatparametern (Klassenbibliothek 1.3.11.1),
 Abbruch der Validierung nach XML-Fehlern und Übernahme der Benutzereinstellungen.
 Details, Kundenpatch und Installationsanleitung: `docs/release-1.1.9.md`
 (im Setup-ZIP als `release-1.1.9.md`).
+
+## Änderungen in 1.1.11
+
+Berichtsparameter werden aus der Datenbank der konfigurierten App-Verbindung
+anstelle der fest angegebenen Datenbank `EHFleet` gelesen. Details und Anleitung
+für das Setup sowie den Dateipatch von 1.1.10 stehen in `docs/release-1.1.11.md`
+(im Setup-ZIP als `release-1.1.11.md`).
 
 ## Voraussetzungen auf dem Zielrechner
 
@@ -89,7 +96,7 @@ Ergebnis unter `EHFleetXRechnung.Setup/Release`:
 - `setup.exe`: Einstieg für die Installation einschließlich Laufzeitprüfung/-download.
 - `EHFleetXRechnung.Setup.msi`: Anwendungspaket.
 - `release-manifest.json`: SHA-256-Prüfsummen und vollständige Dateiliste.
-- `EHFleetXRechnung.Setup-1.1.9.zip`: Auslieferungspaket mit den drei Dateien und
+- `EHFleetXRechnung.Setup-1.1.11.zip`: Auslieferungspaket mit den drei Dateien und
   dieser Anleitung. ZIP vor der Installation vollständig entpacken.
 
 Das vollständige ZIP entpacken und einschließlich `net8desktopruntime_x86`

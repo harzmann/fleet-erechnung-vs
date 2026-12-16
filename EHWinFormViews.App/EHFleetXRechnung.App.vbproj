@@ -12,8 +12,8 @@
     <StartupObject>EHFleetXRechnung.App.My.MyApplication</StartupObject>
     <NeutralLanguage>de-DE</NeutralLanguage>
     <SatelliteResourceLanguages>none</SatelliteResourceLanguages>
-    <FileVersion>1.1.10.0</FileVersion>
-    <Version>1.1.10</Version>
+    <FileVersion>1.1.11.0</FileVersion>
+    <Version>1.1.11</Version>
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="Application.Designer.vb" />
